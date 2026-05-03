@@ -11,6 +11,8 @@ export type DebateResponse = {
   topic: string;
   turns: DebateTurn[];
   final_solution: string;
+  rag_context?: string;
+  user_qna?: Array<Record<string, string>>;
   record_id?: number;
   saved_at?: string;
   saved_framework?: string;
@@ -27,10 +29,10 @@ export type DebateListItem = {
 };
 
 export const ROLE_ORDER = [
-  "Proponent",
-  "Opponent",
-  "Critic",
-  "Refiner",
+  "Ideator",
+  "Opposer",
+  "Market Analyst",
+  "Ideator Defense",
   "Judge",
 ] as const;
 

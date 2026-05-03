@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from .engine import DebateEngineError, RunDebateParams, run_debate
 from .history_store import get_debate, list_recent_debates, save_debate
+from .rag_store import add_debate_result, add_document
 
 
 class DebateRequest(BaseModel):
@@ -18,7 +19,21 @@ class DebateRequest(BaseModel):
     base_url: str | None = None
     temperature: float = Field(0.3, ge=0, le=2)
     max_tokens: int = Field(300, ge=32, le=8192)
-    include_self_critique: bool = True
+    rag_context: str = Field(default="", max_length=24000)
+
+
+class DebateQueryRequest(BaseModel):
+    topic: str = Field(..., min_length=1, max_length=8000)
+    agent_name: str = Field(..., min_length=1, max_length=120)
+    user_question: str = Field(..., min_length=1, max_length=4000)
+    transcript: list[dict[str, str]] = Field(default_factory=list)
+    rag_context: str = Field(default="", max_length=24000)
+
+
+class RagIngestRequest(BaseModel):
+    topic: str = Field(default="", max_length=8000)
+    source: str = Field(default="manual", min_length=1, max_length=200)
+    text: str = Field(..., min_length=1, max_length=60000)
 
 
 def create_app():
@@ -72,7 +87,7 @@ def create_app():
                     base_url=body.base_url,
                     temperature=body.temperature,
                     max_tokens=body.max_tokens,
-                    include_self_critique=body.include_self_critique,
+                    rag_context=body.rag_context,
                 )
             )
         except DebateEngineError as exc:
@@ -92,11 +107,67 @@ def create_app():
             )
             payload["record_id"] = rid
             payload["saved_at"] = saved_at
+            try:
+                add_debate_result(
+                    topic=body.topic.strip(),
+                    final_solution=payload.get("final_solution", ""),
+                    turns=payload.get("turns", []),
+                )
+            except RuntimeError:
+                # Keep debate API successful even if RAG indexing fails.
+                pass
         except OSError:
             # Still return debate; history is optional
             pass
 
         return payload
+
+    @app.post("/api/debate/query")
+    def post_debate_query(body: DebateQueryRequest):
+        from .models import DebateTurn
+        from .orchestrator import DebateOrchestrator
+
+        transcript_turns: list[DebateTurn] = []
+        for item in body.transcript:
+            raw_issues = item.get("issues", [])
+            if isinstance(raw_issues, list):
+                issues = [str(x) for x in raw_issues]
+            elif isinstance(raw_issues, str) and raw_issues.strip():
+                issues = [part.strip() for part in raw_issues.split(" | ") if part.strip()]
+            else:
+                issues = []
+            transcript_turns.append(
+                DebateTurn(
+                    round_name=item.get("round", "main"),
+                    agent=item.get("agent", ""),
+                    content=item.get("content", ""),
+                    improvement=item.get("improvement", ""),
+                    issues=issues,
+                )
+            )
+        orchestrator = DebateOrchestrator()
+        answer = orchestrator.answer_user_query(
+            topic=body.topic,
+            agent_name=body.agent_name,
+            user_question=body.user_question,
+            transcript_so_far=transcript_turns,
+            rag_context=body.rag_context,
+        )
+        return {"answer": answer}
+
+    @app.post("/api/rag/ingest")
+    def post_rag_ingest(body: RagIngestRequest):
+        try:
+            doc_id = add_document(
+                source=body.source.strip(),
+                text=body.text,
+                topic=body.topic.strip(),
+            )
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"status": "ok", "doc_id": doc_id}
 
     return app
 

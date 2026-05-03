@@ -3,10 +3,10 @@ import type { DebateTurn, RoleId } from "@/lib/types";
 import type { RoleSlot } from "@/lib/groupTurns";
 
 const ROLE_VARS: Record<RoleId, string> = {
-  Proponent: "var(--proponent)",
-  Opponent: "var(--opponent)",
-  Critic: "var(--critic)",
-  Refiner: "var(--refiner)",
+  Ideator: "var(--ideator)",
+  Opposer: "var(--opposer)",
+  "Market Analyst": "var(--market-analyst)",
+  "Ideator Defense": "var(--ideator-defense)",
   Judge: "var(--judge)",
 };
 
@@ -64,14 +64,6 @@ export function RoleColumn({ slot }: { slot: RoleSlot }) {
         ) : (
           <div className="role-column__empty">No data for this role.</div>
         )}
-        {slot.selfCritique ? (
-          <TurnBlock
-            label="Self-critique"
-            turn={slot.selfCritique}
-            accent="var(--critique)"
-            compact
-          />
-        ) : null}
       </div>
     </article>
   );

@@ -4,7 +4,7 @@ export type FormState = {
   topic: string;
   framework: "simple" | "autogen";
   provider: string;
-  includeSelfCritique: boolean;
+  ragContext: string;
 };
 
 const PROVIDERS = ["auto", "none", "groq", "mistral", "openrouter", "gemini"];
@@ -21,7 +21,7 @@ export function DebateForm({
   );
   const [framework, setFramework] = useState<"simple" | "autogen">("simple");
   const [provider, setProvider] = useState("auto");
-  const [includeSelfCritique, setIncludeSelfCritique] = useState(true);
+  const [ragContext, setRagContext] = useState("");
 
   return (
     <form
@@ -32,7 +32,7 @@ export function DebateForm({
           topic: topic.trim(),
           framework,
           provider,
-          includeSelfCritique,
+          ragContext: ragContext.trim(),
         });
       }}
     >
@@ -75,16 +75,17 @@ export function DebateForm({
             ))}
           </select>
         </label>
-        <label className="debate-form__check">
-          <input
-            type="checkbox"
-            checked={includeSelfCritique}
-            onChange={(e) => setIncludeSelfCritique(e.target.checked)}
-            disabled={disabled}
-          />
-          Self-critique
-        </label>
       </div>
+      <label className="debate-form__field">
+        <span>RAG context (optional prior knowledge)</span>
+        <textarea
+          value={ragContext}
+          onChange={(e) => setRagContext(e.target.value)}
+          rows={4}
+          disabled={disabled}
+          placeholder="Add historical findings, domain constraints, and prior verdicts..."
+        />
+      </label>
 
       <button type="submit" className="debate-form__submit" disabled={disabled}>
         {disabled ? "Running debate…" : "Run debate"}

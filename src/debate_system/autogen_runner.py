@@ -26,37 +26,39 @@ def _last_text_from_task(result: object, agent_name: str) -> str:
 
 
 ROLE_SYSTEM_MESSAGES: dict[str, str] = {
-    "Proponent": (
-        "You are the Proponent in a debate. Defend the idea with clear reasoning. "
-        "State at least one explicit assumption and one weakness you accept. "
-        "Reply with plain text only, one focused argument (no JSON, no markdown fences)."
+    "Ideator": (
+        "You are the Ideator. Generate 3 unconventional ideas as strict JSON in key "
+        "`ideas` with id/title/description/hidden_advantage. No markdown."
     ),
-    "Opponent": (
-        "You are the Opponent. Attack the Proponent's assumptions and conclusions. "
-        "Give at least one concrete failure scenario. Plain text only."
+    "Opposer": (
+        "You are the Opposer. Critique each idea by attacking assumptions and giving a "
+        "real-world failure scenario. Output strict JSON under `critiques`."
     ),
-    "Critic": (
-        "You are the Critic. Evaluate both sides objectively: logical flaws, missing "
-        "assumptions, weak evidence. Suggest two improvements. Plain text only."
+    "Market Analyst": (
+        "You are the Market Analyst. For each idea evaluate competition, timing, and TAM, "
+        "then verdict Strong|Niche|Weak. Output strict JSON under `assessments`."
     ),
-    "Refiner": (
-        "You are the Refiner. Combine the best of both sides, address the Critic's "
-        "points, and propose a more robust solution. Plain text only."
+    "Ideator Defense": (
+        "You are the Ideator defending your ideas. Address opposer critiques and market "
+        "feedback, pivot if needed. Output strict JSON under `refined_ideas`."
     ),
     "Judge": (
-        "You are the Judge. Pick a winner or hybrid solution, justify briefly, and "
-        "state the final recommendation. Plain text only."
+        "You are the Judge. Score refined ideas by innovation, feasibility, market_fit "
+        "and declare winner/hybrid. Output strict JSON with `scores` and `winner_id`."
     ),
 }
 
 
-def _build_user_task(topic: str, role: str, transcript: list[tuple[str, str]]) -> str:
+def _build_user_task(
+    topic: str, role: str, transcript: list[tuple[str, str]], rag_context: str
+) -> str:
     lines = [f"Debate topic: {topic}", "", "Prior rounds:"]
     if not transcript:
         lines.append("(none yet)")
     else:
         for name, text in transcript:
             lines.append(f"- {name}: {text}")
+    lines.extend(["", "Prior knowledge from KB:", rag_context or "(none)"])
     lines.append("")
     lines.append(f"Now produce your contribution as {role}.")
     return "\n".join(lines)
@@ -71,6 +73,7 @@ async def run_debate_autogen_async(
     base_url: str | None,
     temperature: float,
     max_tokens: int,
+    rag_context: str = "",
 ) -> DebateResult:
     from autogen_agentchat.agents import AssistantAgent
     from autogen_ext.models.openai import OpenAIChatCompletionClient
@@ -89,7 +92,7 @@ async def run_debate_autogen_async(
     context: dict[str, str] = {}
     transcript: list[tuple[str, str]] = []
 
-    roles = ["Proponent", "Opponent", "Critic", "Refiner", "Judge"]
+    roles = ["Ideator", "Opposer", "Market Analyst", "Ideator Defense", "Judge"]
     try:
         for role in roles:
             agent = AssistantAgent(
@@ -99,7 +102,7 @@ async def run_debate_autogen_async(
                     role, "You are a debate participant. Plain text only."
                 ),
             )
-            task = _build_user_task(topic, role, transcript)
+            task = _build_user_task(topic, role, transcript, rag_context)
             result = await agent.run(task=task)
             content = _last_text_from_task(result, role)
             turns.append(
@@ -113,30 +116,6 @@ async def run_debate_autogen_async(
             )
             context[role] = content
             transcript.append((role, content))
-
-            if config.include_self_critique and role in {"Proponent", "Opponent"}:
-                crit_agent = AssistantAgent(
-                    f"{role}_critique",
-                    model_client,
-                    system_message=(
-                        "You critique the previous message. Name exactly 2 weaknesses "
-                        "and 1 concrete fix. Plain text only, under 120 words."
-                    ),
-                )
-                crit_task = (
-                    f"Topic: {topic}\n\nMessage to critique ({role}):\n{content}\n"
-                )
-                crit_result = await crit_agent.run(task=crit_task)
-                crit_text = _last_text_from_task(crit_result, f"{role}_critique")
-                turns.append(
-                    DebateTurn(
-                        round_name="self-critique",
-                        agent=f"{role}-SelfCritique",
-                        content=crit_text,
-                        improvement="Self-critique pass.",
-                        issues=[],
-                    )
-                )
     finally:
         await model_client.close()
 
@@ -144,25 +123,26 @@ async def run_debate_autogen_async(
         topic=topic,
         turns=turns,
         final_solution=context.get("Judge", ""),
+        rag_context=rag_context,
     )
 
 
 def _static_improvement(role: str) -> str:
     return {
-        "Proponent": "Opening position.",
-        "Opponent": "Counter-argument.",
-        "Critic": "Cross-examination.",
-        "Refiner": "Synthesis.",
+        "Ideator": "Idea generation.",
+        "Opposer": "Assumption attacks.",
+        "Market Analyst": "Market validation.",
+        "Ideator Defense": "Refinement under pressure.",
         "Judge": "Verdict.",
     }.get(role, "")
 
 
 def _static_issues(role: str) -> list[str]:
     return {
-        "Proponent": ["Verify claims empirically."],
-        "Opponent": ["May miss mitigations."],
-        "Critic": ["Depends on prior turn quality."],
-        "Refiner": ["May inherit bad premises."],
+        "Ideator": ["May overlook implementation constraints."],
+        "Opposer": ["Can over-index on failure cases."],
+        "Market Analyst": ["Market data can stale quickly."],
+        "Ideator Defense": ["Not all flaws are fully mitigable."],
         "Judge": ["Domain experts may disagree."],
     }.get(role, [])
 
@@ -176,6 +156,7 @@ def run_debate_autogen(
     base_url: str | None,
     temperature: float,
     max_tokens: int,
+    rag_context: str = "",
 ) -> DebateResult:
     return asyncio.run(
         run_debate_autogen_async(
@@ -186,5 +167,6 @@ def run_debate_autogen(
             base_url=base_url,
             temperature=temperature,
             max_tokens=max_tokens,
+            rag_context=rag_context,
         )
     )

@@ -9,6 +9,7 @@ from .llm import create_llm_client, resolve_model_and_base_url
 from .models import DebateResult
 from .orchestrator import DebateConfig, DebateOrchestrator
 from .providers import normalize_provider, resolve_auto_provider
+from .rag_store import render_context, retrieve_context
 
 
 @dataclass(slots=True)
@@ -20,7 +21,7 @@ class RunDebateParams:
     base_url: str | None = None
     temperature: float = 0.3
     max_tokens: int = 300
-    include_self_critique: bool = True
+    rag_context: str = ""
 
 
 class DebateEngineError(Exception):
@@ -30,7 +31,13 @@ class DebateEngineError(Exception):
 def run_debate(params: RunDebateParams) -> DebateResult:
     load_dotenv_files()
 
-    config = DebateConfig(include_self_critique=params.include_self_critique)
+    config = DebateConfig()
+    rag_context = params.rag_context.strip()
+    if not rag_context:
+        try:
+            rag_context = render_context(retrieve_context(topic=params.topic))
+        except RuntimeError as exc:
+            raise DebateEngineError(str(exc)) from exc
     prov = normalize_provider(params.provider)
     if prov == "auto":
         prov = resolve_auto_provider()
@@ -62,6 +69,7 @@ def run_debate(params: RunDebateParams) -> DebateResult:
             base_url=base_url,
             temperature=params.temperature,
             max_tokens=params.max_tokens,
+            rag_context=rag_context,
         )
 
     try:
@@ -76,4 +84,4 @@ def run_debate(params: RunDebateParams) -> DebateResult:
         raise DebateEngineError(str(exc)) from exc
 
     orchestrator = DebateOrchestrator(config=config, llm_client=llm_client)
-    return orchestrator.run(topic=params.topic)
+    return orchestrator.run(topic=params.topic, rag_context=rag_context)

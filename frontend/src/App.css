@@ -485,3 +485,55 @@
   line-height: 1.55;
   white-space: pre-wrap;
 }
+
+.agent-query {
+  margin-top: 1.25rem;
+  padding: 1rem 1.15rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.agent-query h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.agent-query__row {
+  margin-bottom: 0.75rem;
+}
+
+.agent-query__error {
+  margin: 0.75rem 0 0;
+  color: #f0b4b4;
+  font-size: 0.84rem;
+}
+
+.agent-query__answer {
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--judge);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.agent-query__answer-label {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.3rem;
+  color: var(--judge);
+}
+
+.agent-query__answer p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}

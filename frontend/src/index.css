@@ -7,12 +7,11 @@
   --text: #e8ecf4;
   --muted: #8b95a8;
   --accent: #6c9eff;
-  --proponent: #3d9a6a;
-  --opponent: #c75c5c;
-  --critic: #c9a227;
-  --refiner: #7b68c9;
+  --ideator: #3d9a6a;
+  --opposer: #c75c5c;
+  --market-analyst: #c9a227;
+  --ideator-defense: #7b68c9;
   --judge: #4a9ebc;
-  --critique: #6a7a8c;
   font-family: "DM Sans", system-ui, sans-serif;
   line-height: 1.5;
   font-weight: 400;

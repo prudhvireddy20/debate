@@ -17,11 +17,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Debate topic",
     )
     parser.add_argument(
-        "--no-self-critique",
-        action="store_true",
-        help="Disable self-critique after Proponent/Opponent turns.",
-    )
-    parser.add_argument(
         "--framework",
         choices=("simple", "autogen"),
         default="simple",
@@ -57,6 +52,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=300,
         help="Maximum output tokens per role turn.",
     )
+    parser.add_argument(
+        "--rag-context",
+        default="",
+        help="Optional prior knowledge injected into every debate role.",
+    )
     return parser
 
 
@@ -74,7 +74,7 @@ def main() -> None:
                 base_url=args.base_url,
                 temperature=args.temperature,
                 max_tokens=args.max_tokens,
-                include_self_critique=not args.no_self_critique,
+                rag_context=args.rag_context,
             )
         )
     except DebateEngineError as exc:

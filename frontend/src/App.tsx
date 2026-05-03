@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { DebateBoard } from "./components/DebateBoard";
 import { DebateForm, type FormState } from "./components/DebateForm";
 import { RecentChatsSidebar } from "./components/RecentChatsSidebar";
+import { AgentQueryPanel } from "./components/AgentQueryPanel";
 import type { DebateResponse } from "./lib/types";
 import "./App.css";
 
@@ -21,7 +22,7 @@ export default function App() {
           topic: form.topic,
           framework: form.framework,
           provider: form.provider,
-          include_self_critique: form.includeSelfCritique,
+          rag_context: form.ragContext,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -52,8 +53,8 @@ export default function App() {
           <p className="app__eyebrow">Multi-agent debate</p>
           <h1 className="app__title">Role-aligned board</h1>
           <p className="app__subtitle">
-            Five columns match Proponent, Opponent, Critic, Refiner, and Judge.
-            Self-critique appears under Proponent and Opponent when enabled.
+            Five columns match Ideator, Opposer, Market Analyst, Ideator Defense,
+            and Judge.
           </p>
         </div>
       </header>
@@ -79,6 +80,7 @@ export default function App() {
       ) : null}
 
       {data ? <DebateBoard data={data} /> : null}
+      {data ? <AgentQueryPanel data={data} /> : null}
 
       <footer className="app__footer">
         <p>
