@@ -4,7 +4,16 @@ from __future__ import annotations
 
 
 def main() -> None:
+    import os
+
     import uvicorn
+
+    # Load auth middleware if API_KEYS are configured
+    if os.getenv("API_KEYS") or os.getenv("API_KEY"):
+        from .api import app
+        from .auth import ApiKeyMiddleware
+
+        app.add_middleware(ApiKeyMiddleware)
 
     uvicorn.run(
         "debate_system.api:app",

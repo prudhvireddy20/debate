@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
+from .context_window import summarize_if_long
 from .llm import LLMClient
 from .models import DebateResult, DebateTurn
 
@@ -135,9 +137,17 @@ class DebateOrchestrator:
                 "then choose one winner or hybrid. Return strict JSON with scores and key_insight."
             ),
         }
-        prior_turns = "\n".join(
-            f"- {k}: {v}" for k, v in context.items() if k != "rag_context"
-        ) or "None yet."
+        
+        # Build prior turns, applying context window guard
+        prior_turns_list = []
+        for k, v in context.items():
+            if k != "rag_context":
+                # Apply context window guard: summarize if too long (800 tokens max)
+                summarized = summarize_if_long(v, max_tokens=800)
+                prior_turns_list.append(f"- {k}: {summarized}")
+        
+        prior_turns = "\n".join(prior_turns_list) or "None yet."
+        
         return (
             "You are part of a structured 4-agent debate pipeline.\n"
             f"Role: {role}\n"

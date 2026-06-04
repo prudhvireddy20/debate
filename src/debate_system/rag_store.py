@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha1
@@ -70,9 +71,18 @@ def add_debate_result(*, topic: str, final_solution: str, turns: list[dict[str, 
     if turns:
         for turn in turns:
             agent = turn.get("agent", "").strip()
-            content = turn.get("content", "").strip()
+            content_raw = turn.get("content", "")
+            
+            # Handle content that can be dict, list, or string
+            if isinstance(content_raw, (dict, list)):
+                content = json.dumps(content_raw)
+            else:
+                content = str(content_raw)
+            
+            content = content.strip()
             if agent and content:
                 summary_lines.append(f"{agent}: {content}")
+    
     if final_solution.strip():
         summary_lines.append(f"Final solution: {final_solution.strip()}")
     text = "\n".join(summary_lines)

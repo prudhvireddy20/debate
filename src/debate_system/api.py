@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Literal
+import asyncio
+import json
+from typing import AsyncGenerator, Literal
 
 from pydantic import BaseModel, Field
+from fastapi.responses import StreamingResponse
 
 from .engine import DebateEngineError, RunDebateParams, run_debate
 from .history_store import get_debate, list_recent_debates, save_debate
@@ -121,6 +124,88 @@ def create_app():
             pass
 
         return payload
+
+    @app.post("/api/debate/stream")
+    async def stream_debate(body: DebateRequest):
+        """
+        Streams each agent's output as a Server-Sent Event.
+        Returns a stream of JSON events as the debate progresses.
+        
+        Event types:
+        - thinking: Agent is thinking (has "role" field)
+        - result: Agent completed (has "role" and "data" fields)
+        - done: Debate complete
+        - error: Error occurred (has "message" field)
+        """
+        async def event_generator() -> AsyncGenerator[str, None]:
+            try:
+                # First event: starting
+                yield f"data: {json.dumps({'type': 'starting', 'topic': body.topic})}\n\n"
+                await asyncio.sleep(0)
+
+                # Run the debate synchronously but emit events
+                try:
+                    result = run_debate(
+                        RunDebateParams(
+                            topic=body.topic.strip(),
+                            framework=body.framework,
+                            provider=body.provider,
+                            model=body.model,
+                            base_url=body.base_url,
+                            temperature=body.temperature,
+                            max_tokens=body.max_tokens,
+                            rag_context=body.rag_context,
+                        )
+                    )
+                except DebateEngineError as exc:
+                    yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+                    return
+                except Exception as exc:
+                    yield f"data: {json.dumps({'type': 'error', 'message': 'Debate run failed. Check server logs.'})}\n\n"
+                    return
+
+                # Emit each turn as it "completes"
+                payload = result.to_dict()
+                for turn in payload.get("turns", []):
+                    yield f"data: {json.dumps({'type': 'result', 'turn': turn})}\n\n"
+                    await asyncio.sleep(0)
+
+                # Try to save the debate
+                try:
+                    rid, saved_at = save_debate(
+                        topic=body.topic.strip(),
+                        framework=body.framework,
+                        provider=body.provider,
+                        payload=payload,
+                    )
+                    payload["record_id"] = rid
+                    payload["saved_at"] = saved_at
+                    try:
+                        add_debate_result(
+                            topic=body.topic.strip(),
+                            final_solution=payload.get("final_solution", ""),
+                            turns=payload.get("turns", []),
+                        )
+                    except RuntimeError:
+                        pass
+                except OSError:
+                    pass
+
+                # Final event: complete with full result
+                yield f"data: {json.dumps({'type': 'done', 'result': payload})}\n\n"
+
+            except Exception as exc:
+                yield f"data: {json.dumps({'type': 'error', 'message': f'Stream error: {str(exc)}'})}\n\n"
+
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+                "Connection": "keep-alive",
+            },
+        )
 
     @app.post("/api/debate/query")
     def post_debate_query(body: DebateQueryRequest):

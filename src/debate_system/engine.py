@@ -37,7 +37,11 @@ def run_debate(params: RunDebateParams) -> DebateResult:
         try:
             rag_context = render_context(retrieve_context(topic=params.topic))
         except RuntimeError as exc:
-            raise DebateEngineError(str(exc)) from exc
+            # ChromaDB not available or other runtime error
+            # Continue with empty RAG context rather than failing
+            import warnings
+            warnings.warn(f"RAG context unavailable: {exc}. Continuing without RAG.")
+            rag_context = ""
     prov = normalize_provider(params.provider)
     if prov == "auto":
         prov = resolve_auto_provider()

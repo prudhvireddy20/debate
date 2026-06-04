@@ -2,38 +2,41 @@ import type { CSSProperties } from "react";
 import type { DebateTurn, RoleId } from "@/lib/types";
 import type { RoleSlot } from "@/lib/groupTurns";
 
-const ROLE_VARS: Record<RoleId, string> = {
-  Ideator: "var(--ideator)",
-  Opposer: "var(--opposer)",
-  "Market Analyst": "var(--market-analyst)",
-  "Ideator Defense": "var(--ideator-defense)",
-  Judge: "var(--judge)",
+const ROLE_COLORS: Record<RoleId, string> = {
+  Ideator: "#F59E0B",
+  Opposer: "#EF4444",
+  "Market Analyst": "#3B82F6",
+  "Ideator Defense": "#10B981",
+  Judge: "#A855F7",
+};
+
+const ROLE_EMOJI: Record<RoleId, string> = {
+  Ideator: "💡",
+  Opposer: "⚔️",
+  "Market Analyst": "📊",
+  "Ideator Defense": "🛡️",
+  Judge: "⚖️",
 };
 
 function TurnBlock({
-  label,
   turn,
-  accent,
-  compact,
+  color,
 }: {
-  label: string;
   turn: DebateTurn;
-  accent: string;
-  compact?: boolean;
+  color: string;
 }) {
   return (
     <div
-      className={`turn-block ${compact ? "turn-block--compact" : ""}`}
-      style={{ borderColor: accent }}
+      className="turn-block"
+      style={{
+        borderLeftColor: color,
+      }}
     >
-      <div className="turn-block__label" style={{ color: accent }}>
-        {label}
-      </div>
       <p className="turn-block__content">{turn.content}</p>
       {turn.improvement ? (
         <div className="turn-block__meta">
-          <span className="turn-block__meta-key">Focus</span>
-          {turn.improvement}
+          <span className="turn-block__meta-key">Focus:</span>
+          <span>{turn.improvement}</span>
         </div>
       ) : null}
       {turn.issues.length > 0 ? (
@@ -48,21 +51,27 @@ function TurnBlock({
 }
 
 export function RoleColumn({ slot }: { slot: RoleSlot }) {
-  const accent = ROLE_VARS[slot.role];
+  const color = ROLE_COLORS[slot.role];
+  const emoji = ROLE_EMOJI[slot.role];
 
   return (
     <article
       className="role-column"
-      style={{ "--role-accent": accent } as CSSProperties}
+      style={{ "--role-accent": color } as CSSProperties}
     >
       <header className="role-column__header">
-        <h2>{slot.role}</h2>
+        <div className="role-column__header-content">
+          <span className="role-column__emoji">{emoji}</span>
+          <div className="role-column__title">
+            <h2>{slot.role}</h2>
+          </div>
+        </div>
       </header>
       <div className="role-column__body">
         {slot.main ? (
-          <TurnBlock label="Main round" turn={slot.main} accent={accent} />
+          <TurnBlock turn={slot.main} color={color} />
         ) : (
-          <div className="role-column__empty">No data for this role.</div>
+          <div className="role-column__empty">No data</div>
         )}
       </div>
     </article>
